@@ -635,6 +635,17 @@ class TestSoloMusicaELauncher(unittest.TestCase):
         self.assertTrue((base / "requirements.txt").is_file())
         self.assertTrue((base / ".github" / "workflows" / "ci.yml").is_file())
 
+    def test_configurazione_exe_e_release(self) -> None:
+        base = Path(__file__).parent
+        spec = (base / "PlaylistStudio.spec").read_text(encoding="utf-8")
+        rel = (base / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("ytmusicapi", spec)
+        self.assertIn("ui/icon.ico", spec)
+        self.assertIn("console=False", spec)
+        self.assertIn("PlaylistStudio.spec", rel)
+        self.assertIn("SHA256SUMS.txt", rel)
+        self.assertTrue(ps_app.UI_DIR.is_dir())
+
     def test_punteggio_modalita_audio_vs_video(self) -> None:
         topic = {"title": "883 - Gli anni", "channel": "883 - Topic", "duration": 240}
         clip = {"title": "883 - Gli anni (Official Video)", "channel": "883VEVO", "duration": 240}

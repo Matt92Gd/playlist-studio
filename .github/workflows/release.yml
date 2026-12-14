@@ -1,0 +1,100 @@
+name: Crea PlaylistStudio.exe (Release)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Scarica sorgenti
+        uses: actions/checkout@v4
+
+      - name: Prepara Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Installa dipendenze e PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Esegui prove automatiche offline
+        run: python -m unittest discover -s . -p "test_*.py" -v
+
+      - name: Compila PlaylistStudio.exe
+        run: python -m PyInstaller --clean --noconfirm PlaylistStudio.spec
+
+      - name: Smoke test reale di PlaylistStudio.exe
+        shell: pwsh
+        run: |
+          $tmpData = Join-Path $env:RUNNER_TEMP "ps_exe_smoke"
+          if (Test-Path $tmpData) { Remove-Item -Recurse -Force $tmpData }
+          New-Item -ItemType Directory -Path $tmpData | Out-Null
+          $env:PLAYLIST_STUDIO_DATA = $tmpData
+          $proc = Start-Process -FilePath ".\dist\PlaylistStudio.exe" -ArgumentList "--server" -PassThru
+          try {
+            $lockFile = Join-Path $tmpData "aperta.json"
+            $ok = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              if (Test-Path $lockFile) {
+                $ok = $true
+                break
+              }
+              Start-Sleep -Milliseconds 500
+            }
+            if (-not $ok) { throw "PlaylistStudio.exe non ha avviato il server entro 20s" }
+            $info = Get-Content $lockFile -Raw | ConvertFrom-Json
+            $base = "http://127.0.0.1:$($info.port)"
+            $page = Invoke-WebRequest -Uri "$base/?k=$($info.token)" -UseBasicParsing -TimeoutSec 10
+            if ($page.StatusCode -ne 200 -or $page.Content -notmatch "PlaylistStudio") {
+              throw "Homepage non valida da PlaylistStudio.exe"
+            }
+            $init = Invoke-RestMethod -Uri "$base/api/init" -Method Post -Headers @{ "X-Token" = $info.token; "Content-Type" = "application/json" } -Body "{}" -TimeoutSec 10
+            if (-not $init.ytmusicapi_ok) {
+              throw "ytmusicapi_ok e' false dentro PlaylistStudio.exe"
+            }
+            Write-Output "EXE smoke OK: version=$($init.version), ytmusicapi_ok=$($init.ytmusicapi_ok)"
+          } finally {
+            if ($proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force
+            }
+            Remove-Item -Recurse -Force $tmpData -ErrorAction SilentlyContinue
+          }
+
+      - name: Genera impronta SHA256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Path ".\dist\PlaylistStudio.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  PlaylistStudio.exe" | Out-File -FilePath ".\dist\SHA256SUMS.txt" -Encoding ascii
+
+      - name: Carica artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlaylistStudio-windows-exe
+          path: |
+            dist/PlaylistStudio.exe
+            dist/SHA256SUMS.txt
+
+      - name: Pubblica GitHub Release (solo su tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/PlaylistStudio.exe dist/SHA256SUMS.txt --clobber
+          } else {
+            gh release create $tag dist/PlaylistStudio.exe dist/SHA256SUMS.txt `
+              --title "PlaylistStudio $tag" `
+              --notes "Eseguibile Windows portatile singolo (Python + librerie inclusi). Verifica opzionale con SHA256SUMS.txt. Richiede solo yt-dlp sul PC (e ffprobe per il controllo in Scheda 5)."
+          }

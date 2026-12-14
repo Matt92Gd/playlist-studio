@@ -12,6 +12,11 @@
 
 ## Avvio rapido
 
+### Opzione 1 — Versione pronta (Windows `.exe`, consigliata)
+Scarica `PlaylistStudio.exe` dalla sezione **Releases** di questa pagina e fai doppio clic per aprirlo (non serve installare Python).  
+*(La prima volta Windows Defender SmartScreen può chiedere conferma perché l'app non ha una firma commerciale: clicca **Ulteriori informazioni → Esegui comunque**. Sul PC servono solo `yt-dlp` per cercare i video e facoltativamente `ffprobe` per il controllo nella Scheda 5).*
+
+### Opzione 2 — Da sorgente Python
 Fai doppio clic su `PlaylistStudio.bat`.
 Si apre una finestra locale in stile Material Gradient (tema Scuro Studio o Chiaro Material) su `127.0.0.1` protetta da token di sessione, con icona dedicata (`ui/icon.png` e `ui/icon.ico`), menu **⚙ Impostazioni** e **❓ Guida** passo passo in alto. I link esterni verso YouTube si aprono nel tuo browser predefinito (es. Brave).
 

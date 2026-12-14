@@ -78,9 +78,10 @@ from youtube_sync import (
     ytmusicapi_disponibile,
 )
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 APP_NAME = "PlaylistStudio"
-UI_DIR = Path(__file__).parent / "ui"
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+UI_DIR = RESOURCE_DIR / "ui"
 
 
 class ErroreUtente(Exception):
@@ -637,16 +638,25 @@ class Core:
         return {"progetto": proj, "progetti": elenca_progetti()}
 
     def api_crea_collegamento_desktop(self, _) -> dict:
-        base_dir = Path(__file__).parent.resolve()
-        target_bat = base_dir / "PlaylistStudio.bat"
-        icon_ico = (UI_DIR / "icon.ico").resolve()
-        if not target_bat.is_file():
-            raise ErroreUtente("PlaylistStudio.bat non trovato.")
+        if getattr(sys, "frozen", False):
+            target_path = Path(sys.executable).resolve()
+            workdir = target_path.parent
+            icon_location = f"{target_path},0"
+            win_style = "1"
+        else:
+            workdir = Path(__file__).resolve().parent
+            target_path = workdir / "PlaylistStudio.bat"
+            if not target_path.is_file():
+                raise ErroreUtente("PlaylistStudio.bat non trovato.")
+            icon_ico = (UI_DIR / "icon.ico").resolve()
+            icon_location = str(icon_ico) if icon_ico.is_file() else ""
+            win_style = "7"
 
         env = os.environ.copy()
-        env["PS_TARGET_PATH"] = str(target_bat)
-        env["PS_WORKDIR"] = str(base_dir)
-        env["PS_ICON_PATH"] = str(icon_ico) if icon_ico.is_file() else ""
+        env["PS_TARGET_PATH"] = str(target_path)
+        env["PS_WORKDIR"] = str(workdir)
+        env["PS_ICON_PATH"] = icon_location
+        env["PS_WINSTYLE"] = win_style
         ps_script = (
             "$desk = [Environment]::GetFolderPath('Desktop');"
             "$lnkPath = Join-Path $desk 'PlaylistStudio.lnk';"
@@ -655,7 +665,7 @@ class Core:
             "$sc.TargetPath = $env:PS_TARGET_PATH;"
             "$sc.WorkingDirectory = $env:PS_WORKDIR;"
             "if ($env:PS_ICON_PATH) { $sc.IconLocation = $env:PS_ICON_PATH };"
-            "$sc.WindowStyle = 7;"
+            "$sc.WindowStyle = [int]$env:PS_WINSTYLE;"
             "$sc.Description = 'Avvia PlaylistStudio';"
             "$sc.Save();"
             "Write-Output $lnkPath"
@@ -821,7 +831,8 @@ def main() -> None:
     window = None
     t0 = time.monotonic()
     if server_only:
-        print(url, flush=True)
+        if sys.stdout is not None:
+            print(url, flush=True)
     else:
         window = open_window(url)
 

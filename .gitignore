@@ -3,12 +3,13 @@
 !/AGENTS.md
 !/README.md
 !/PlaylistStudio.bat
+!/PlaylistStudio.spec
 !/requirements.txt
 !/docs/
 !/docs/*.png
 !/.github/
 !/.github/workflows/
-!/.github/workflows/ci.yml
+!/.github/workflows/*.yml
 !/*.py
 !/ui/
 __pycache__/
