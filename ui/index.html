@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlaylistStudio</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="/icon.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icon.png" alt="PlaylistStudio" class="brand-icon">
+      <div>
+        <h1>PlaylistStudio <span id="appVersion" class="muted"></span></h1>
+        <p class="subtitle">Dalla lista al videoclip controllato per YouTube ed ErsatzTV</p>
+      </div>
+    </div>
+
+    <div class="project-bar">
+      <select id="projectSelect" title="Scegli playlist"></select>
+      <select id="modalitaSelect" class="mode-select" title="Modalità di ricerca e controllo">
+        <option value="video">🎬 Videoclip (TV / ErsatzTV)</option>
+        <option value="audio">🎵 Solo Musica (Alta qualità)</option>
+      </select>
+      <button id="btnNewProject" class="btn btn-primary">+ Nuova playlist</button>
+      <button id="btnDeleteProject" class="btn btn-ghost" title="Elimina progetto corrente">Elimina</button>
+    </div>
+
+    <div class="topbar-right">
+      <div class="status-pills">
+        <span id="pillYtdlp" class="pill">yt-dlp…</span>
+        <span id="pillGemini" class="pill">Gemini…</span>
+        <span id="pillYtmusic" class="pill">ytmusicapi…</span>
+      </div>
+      <div class="menu-actions">
+        <button id="btnApriImpostazioni" class="btn btn-ghost small" title="Impostazioni e stato sistema">⚙ Impostazioni</button>
+        <button id="btnApriGuida" class="btn btn-secondary small" title="Guida passo passo">❓ Guida</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="lista">1. Lista</button>
+    <button class="tab" data-tab="ricerca">2. Ricerca &amp; 3 fotogrammi</button>
+    <button class="tab" data-tab="revisione">3. Revisione visiva <span id="badgeDubbi" class="badge-mini"></span></button>
+    <button class="tab" data-tab="youtube">4. YouTube &amp; Verifica</button>
+    <button class="tab" data-tab="ersatztv">5. ErsatzTV / Libreria</button>
+  </nav>
+
+  <main class="container">
+    <div id="emptyProjectBox" class="card empty-state hidden">
+      <h2>Crea o scegli una playlist per iniziare</h2>
+      <p>Puoi creare una lista nuova in 10 secondi usando il pulsante <strong>+ Nuova playlist</strong> in alto.</p>
+      <div class="row mt12" style="justify-content:center;">
+        <button id="btnRipristinaEmpty" class="btn btn-secondary">♻ Ripristina da file backup (.json)</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: LISTA -->
+    <section id="tab-lista" class="tab-panel">
+      <div class="grid-3">
+        <!-- Modalita 1: Gratis con qualsiasi IA -->
+        <div class="card">
+          <h2>1A. Chiedi la lista a un'IA (gratis, senza chiavi)</h2>
+          <p class="hint">Scrivi il tema e il numero di canzoni: ti preparo la richiesta esatta da copiare in Claude, ChatGPT o Antigravity.</p>
+          <div class="row">
+            <input id="iaTema" type="text" placeholder="Es. 100 migliori canzoni italiane 2020-2026">
+            <input id="iaNumero" type="number" min="5" max="300" value="50" class="num-input" title="Numero di canzoni">
+          </div>
+          <div id="iaChips" class="chip-group">
+            <button type="button" class="chip-mini" data-val="Anni '80">Anni '80</button>
+            <button type="button" class="chip-mini" data-val="Anni '90">Anni '90</button>
+            <button type="button" class="chip-mini" data-val="Anni 2000">Anni 2000</button>
+            <button type="button" class="chip-mini" data-val="2010-2019">2010-2019</button>
+            <button type="button" class="chip-mini" data-val="2020-2026">2020-2026</button>
+            <button type="button" class="chip-mini" data-val="Solo italiane">Solo italiane</button>
+            <button type="button" class="chip-mini" data-val="Internazionali">Internazionali</button>
+            <button type="button" class="chip-mini" data-val="Hit famose">Hit famose</button>
+            <button type="button" class="chip-mini" data-val="Party / Dance">Party / Dance</button>
+            <button type="button" class="chip-mini" data-val="Nostalgia">Nostalgia</button>
+            <button type="button" class="chip-mini" data-val="Rock">Rock</button>
+            <button type="button" class="chip-mini" data-val="Pop">Pop</button>
+            <button type="button" class="chip-mini" data-val="Rap / Hip-Hop">Rap / Hip-Hop</button>
+            <button type="button" class="chip-mini" data-val="Sigle TV / Anime">Sigle TV / Anime</button>
+          </div>
+          <div class="row mt8">
+            <button id="btnGeneraPrompt" class="btn btn-secondary">Prepara e copia prompt</button>
+          </div>
+          <textarea id="promptBox" rows="5" readonly placeholder="Qui comparirà il testo da copiare per l'IA…"></textarea>
+          <p class="hint small">Poi incolla la risposta dell'IA nel riquadro grande qui sotto «Incolla o carica la lista».</p>
+        </div>
+
+        <!-- Modalita 2: Gemini facoltativa -->
+        <div class="card">
+          <h2>1B. Genera subito con Gemini (facoltativo)</h2>
+          <p class="hint">Se inserisci una chiave API gratuita di Google AI Studio, puoi generare la lista direttamente qui dentro. La chiave resta solo sul tuo PC.</p>
+          <div class="row">
+            <input id="geminiKeyInput" type="password" placeholder="Incolla chiave API Gemini (AIza…)" autocomplete="off">
+            <button id="btnSalvaChiave" class="btn btn-secondary">Salva</button>
+            <button id="btnRimuoviChiave" class="btn btn-ghost hidden">Togli</button>
+          </div>
+          <div id="geminiKeyStatus" class="hint small mt8">Controllo stato chiave…</div>
+          <div class="row mt12">
+            <button id="btnGeneraGemini" class="btn btn-primary">✨ Genera lista con Gemini</button>
+          </div>
+          <p class="hint small mt8">Usa lo stesso tema e numero impostati nel riquadro accanto.</p>
+        </div>
+
+        <!-- Modalita 3: Da lista artisti (senza IA) -->
+        <div class="card">
+          <h2>1C. 🎤 Genera da artisti (senza IA)</h2>
+          <p class="hint">Scrivi i tuoi artisti preferiti separati da virgola: cerca da solo i videoclip più popolari su YouTube alternandoli.</p>
+          <div class="row">
+            <input id="artistiInput" type="text" placeholder="Es. 883, Giorgia, Vasco Rossi, Negramaro">
+            <input id="artistiNumero" type="number" min="5" max="150" value="30" class="num-input" title="Numero totale di video">
+          </div>
+          <div class="row mt12">
+            <button id="btnGeneraArtisti" class="btn btn-secondary">🎤 Trova videoclip degli artisti</button>
+          </div>
+          <p class="hint small mt8">Scarta in automatico canali <code>- Topic</code>, lyrics, karaoke e Shorts.</p>
+        </div>
+      </div>
+
+      <div class="card mt16">
+        <div class="row-between wrap">
+          <h2>Incolla o carica la lista (<code>Artista - Titolo - Anno</code>)</h2>
+          <div class="row">
+            <input id="fileListaInput" type="file" accept=".txt,.csv,.m3u,.m3u8,.pls" class="hidden">
+            <button id="btnCaricaFile" class="btn btn-ghost">Carica .txt / .csv / .m3u / .pls</button>
+          </div>
+        </div>
+        <div class="row wrap mt8">
+          <input id="urlImportInput" type="text" placeholder="Oppure incolla link playlist pubblica (Spotify, Deezer, YouTube o YT Music)…">
+          <button id="btnImportaUrl" class="btn btn-secondary">🌐 Importa da link</button>
+        </div>
+        <textarea id="listaRaw" rows="7" class="mt8" placeholder="Giorgia - Girasole - 1999&#10;883 - Gli anni - 1995&#10;Negramaro - Estate - 2005"></textarea>
+        <div class="row mt12">
+          <button id="btnAnteprimaLista" class="btn btn-secondary">Controlla doppioni (anteprima)</button>
+          <button id="btnImportaLista" class="btn btn-primary">Aggiungi alla playlist</button>
+        </div>
+        <div id="anteprimaListaBox" class="preview-box hidden"></div>
+      </div>
+
+      <div class="card mt16">
+        <div class="row-between wrap">
+          <h2>Brani nella playlist (<span id="countBraniLista">0</span>)</h2>
+          <div class="row wrap">
+            <button id="btnMescolaBrani" class="btn btn-ghost small">🔀 Mescola intelligente</button>
+            <button id="btnEsportaCsv" class="btn btn-ghost small">💾 Esporta CSV</button>
+            <button id="btnEsportaMancanti" class="btn btn-ghost small">📋 Report mancanti</button>
+            <button id="btnApriUnisci" class="btn btn-ghost small">🔀 Unisci playlist</button>
+            <button id="btnBackupEsporta" class="btn btn-ghost small">📦 Backup</button>
+            <button id="btnBackupRipristina" class="btn btn-ghost small">♻ Ripristina</button>
+            <input id="fileBackupInput" type="file" accept=".json" class="hidden">
+          </div>
+        </div>
+        <div id="tabellaBraniLista" class="song-list-mini mt8"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RICERCA -->
+    <section id="tab-ricerca" class="tab-panel hidden">
+      <div class="card">
+        <h2>Ricerca automatica dei videoclip e controllo 3 fotogrammi</h2>
+        <p class="hint">Cerca una canzone alla volta con pausa gentile, scarta <code>- Topic</code>, lyrics, karaoke e Shorts, scarica i 3 fotogrammi e salva dopo ogni brano (se fermi, riparte da dove era).</p>
+        <div class="stats-grid" id="statsRicerca"></div>
+        <div class="row mt12">
+          <button id="btnAvviaRicerca" class="btn btn-primary">▶ Avvia ricerca</button>
+          <button id="btnRiprovaErrori" class="btn btn-secondary">↻ Riprova solo errori</button>
+          <button id="btnFermaRicerca" class="btn btn-danger" disabled>■ Ferma</button>
+        </div>
+        <div class="progress-wrap mt12">
+          <div class="progress-bar"><div id="ricercaProgressFill" class="progress-fill"></div></div>
+          <div id="ricercaStatoTesto" class="hint small mt8">Pronto.</div>
+        </div>
+        <pre id="ricercaLog" class="log-box mt12"></pre>
+      </div>
+    </section>
+
+    <!-- TAB 3: REVISIONE VISIVA -->
+    <section id="tab-revisione" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between wrap">
+          <div class="row wrap" id="filtriRevisione">
+            <button class="chip active" data-filtro="dubbi">Dubbi e fermi prima</button>
+            <button class="chip" data-filtro="da_rivedere">Tutti da approvare</button>
+            <button class="chip" data-filtro="approvato">Approvati</button>
+            <button class="chip" data-filtro="scartato">Scartati</button>
+            <button class="chip" data-filtro="tutti">Tutti</button>
+          </div>
+          <button id="btnApprovaProbabili" class="btn btn-secondary">✓ Approva tutti i «Probabile video»</button>
+        </div>
+      </div>
+      <div id="revisioneLista" class="mt16"></div>
+    </section>
+
+    <!-- TAB 4: YOUTUBE & VERIFICA -->
+    <section id="tab-youtube" class="tab-panel hidden">
+      <div class="card">
+        <h2>4A. Collega playlist YouTube e verifica in 2 secondi</h2>
+        <p class="hint">Incolla il link (o l'ID) della playlist sul tuo canale YouTube: confronto subito i video reali online con i tuoi brani approvati per scoprire mancanti o doppioni.</p>
+        <div class="row wrap mt8">
+          <input id="ytPlaylistInput" type="text" placeholder="https://www.youtube.com/playlist?list=PL... oppure solo PL...">
+          <button id="btnCollegaPlaylist" class="btn btn-secondary">Collega</button>
+          <button id="btnVerificaPlaylist" class="btn btn-primary">🔍 Verifica adesso</button>
+          <button id="btnApriPlaylistBrave" class="btn btn-ghost hidden">▶ Apri su YouTube</button>
+        </div>
+        <div id="ytVerificaBox" class="mt12"></div>
+      </div>
+
+      <div class="card mt16">
+        <div class="row-between wrap">
+          <h2>4B. Caricamento automatico con <code>ytmusicapi</code> (facoltativo)</h2>
+          <span id="ytAuthStatus" class="pill">Non collegato</span>
+        </div>
+        <p class="hint">Crea una playlist o aggiunge i video mancanti a gruppi gentili da 20, saltando quelli già presenti e verificando alla fine. Tutto resta sul tuo PC.</p>
+
+        <details id="ytAuthDetails" class="mt8">
+          <summary class="btn btn-ghost small">⚙ Collega / aggiorna sessione YouTube Music (solo la prima volta)</summary>
+          <div class="callout mt8 small">
+            1. Apri <code>https://music.youtube.com</code> in Brave (dove sei già loggato).<br>
+            2. Premi <strong>F12</strong> → scheda <strong>Network / Rete</strong> → scrivi <code>browse</code> nel filtro → ricarica la pagina (<strong>F5</strong>).<br>
+            3. Tasto destro su una riga <code>browse</code> → <strong>Copia</strong> → <strong>Copia come cURL (bash)</strong> (va bene anche <em>cmd</em>, <em>fetch</em> o i <em>Request Headers</em>) e incolla qui sotto:
+          </div>
+          <textarea id="ytHeadersInput" rows="4" class="mt8" placeholder="Incolla qui 'Copia come cURL', 'Copia come fetch' oppure i Request Headers da Brave…"></textarea>
+          <div class="row mt8">
+            <button id="btnSalvaYtAuth" class="btn btn-secondary">Salva accesso sul PC</button>
+            <button id="btnRimuoviYtAuth" class="btn btn-ghost hidden">Scollega</button>
+          </div>
+        </details>
+
+        <div class="row wrap mt12">
+          <input id="ytUploadTitolo" type="text" placeholder="Titolo playlist (se nuova)">
+          <select id="ytUploadPrivacy" title="Visibilità playlist nuova">
+            <option value="UNLISTED">Non in elenco (consigliata)</option>
+            <option value="PRIVATE">Privata</option>
+            <option value="PUBLIC">Pubblica</option>
+          </select>
+        </div>
+        <div class="row mt8">
+          <input id="ytUploadDesc" type="text" placeholder="Descrizione facoltativa (solo per nuova playlist)">
+        </div>
+        <div class="row wrap mt12">
+          <button id="btnAvviaUpload" class="btn btn-primary">⬆ Carica video su YouTube</button>
+          <button id="btnFermaUpload" class="btn btn-danger" disabled>■ Ferma</button>
+        </div>
+        <div class="progress-wrap mt12">
+          <div class="progress-bar"><div id="ytUploadProgressFill" class="progress-fill"></div></div>
+          <div id="ytUploadStatoTesto" class="hint small mt8">Pronto.</div>
+        </div>
+        <pre id="ytUploadLog" class="log-box mt12"></pre>
+      </div>
+
+      <div class="card mt16">
+        <h2>4C. Blocchi da 50 pronti su YouTube Music (zero configurazione)</h2>
+        <p class="hint">Apre direttamente <strong>YouTube Music</strong> in Brave con tutta la coda già caricata (non devi cambiare nulla nell'indirizzo):</p>
+        <div class="callout mt8 small">
+          1. Premi <strong>Apri blocco su YouTube Music</strong> (si apre già su YouTube Music in Brave).<br>
+          2. Metti in pausa, controlla che <strong>Riproduzione automatica</strong> sia spenta e premi <strong>Salva</strong> sulla tua playlist.
+        </div>
+        <div id="blocchiYoutubeBox" class="mt16"></div>
+      </div>
+
+      <div class="card mt16">
+        <h2>4D. 🩺 Dottore per playlist YouTube già esistenti</h2>
+        <p class="hint">Incolla il link di una tua vecchia playlist su YouTube: controlla i 3 fotogrammi di ogni video e trova doppioni, video spariti e tracce solo audio con copertina ferma.</p>
+        <div class="row wrap mt8">
+          <input id="ytDottoreInput" type="text" placeholder="https://www.youtube.com/playlist?list=PL... oppure solo PL...">
+          <button id="btnDottoreAvvia" class="btn btn-primary">🩺 Analizza playlist</button>
+          <button id="btnDottoreFerma" class="btn btn-danger" disabled>■ Ferma</button>
+        </div>
+        <div class="progress-wrap mt12">
+          <div class="progress-bar"><div id="ytDottoreProgressFill" class="progress-fill"></div></div>
+          <div id="ytDottoreStatoTesto" class="hint small mt8">Pronto.</div>
+        </div>
+        <div id="ytDottoreRisultato" class="mt12"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ERSATZTV -->
+    <section id="tab-ersatztv" class="tab-panel hidden">
+      <div class="card">
+        <div class="row-between wrap">
+          <h2>5A. Controllo file scaricati per ErsatzTV</h2>
+          <span id="pillFfprobe" class="pill">ffprobe…</span>
+        </div>
+        <p class="hint">Dopo aver scaricato i video della playlist con <strong>Scarica da YouTube</strong>, scegli la cartella qui sotto: controllo audio/video con <code>ffprobe</code> e ti mostro l'anteprima esatta prima di toccare qualsiasi file.</p>
+        <div class="row wrap mt8">
+          <button id="btnCopiaLinkPlaylistEt" class="btn btn-secondary">📋 Copia link playlist YouTube</button>
+          <button id="btnCopiaListaApprovati" class="btn btn-ghost">📋 Copia lista approvati (Artista - Titolo - Anno)</button>
+        </div>
+        <div class="row wrap mt12">
+          <input id="ersatztvCartellaInput" type="text" placeholder="Es. D:\Videoclip\Italiane 2020-2026">
+          <button id="btnSfogliaCartella" class="btn btn-secondary">📁 Sfoglia cartella</button>
+          <button id="btnAnalizzaErsatz" class="btn btn-primary">🔍 Analizza e mostra anteprima</button>
+        </div>
+        <div class="row wrap mt8">
+          <label class="chk-label"><input id="chkVerificaFfprobe" type="checkbox" checked> Controlla audio, video e risoluzione con <code>ffprobe</code></label>
+        </div>
+      </div>
+
+      <div class="card mt16">
+        <div class="row-between wrap">
+          <h2>5B. Anteprima rinomina sicura e file <code>.nfo</code></h2>
+          <button id="btnAnnullaErsatz" class="btn btn-ghost hidden">↩ Annulla ultima rinomina</button>
+        </div>
+        <div id="ersatztvAnteprimaBox" class="mt8">
+          <p class="hint">Scegli una cartella sopra e premi <strong>Analizza e mostra anteprima</strong>.</p>
+        </div>
+        <div id="ersatztvAzioniBox" class="hidden mt16">
+          <div class="row wrap">
+            <label class="chk-label"><input id="chkRinominaFile" type="checkbox" checked> Rinomina file in <code>Artista - Titolo.est</code></label>
+            <label class="chk-label"><input id="chkCreaNfo" type="checkbox"> Crea file <code>.nfo</code> per ErsatzTV <span class="hint small">(per i canali basati sulla cartella il <code>.nfo</code> non serve)</span></label>
+            <label class="chk-label"><input id="chkSovrascriviNfo" type="checkbox"> Sovrascrivi <code>.nfo</code> esistenti</label>
+            <label class="chk-label"><input id="chkSalvaCsvEt" type="checkbox" checked> Salva <code>registro_ersatztv.csv</code></label>
+          </div>
+          <div class="row wrap mt12">
+            <button id="btnApplicaErsatz" class="btn btn-primary">▶ Applica modifiche nella cartella</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal nuova playlist -->
+  <div id="modalNuova" class="modal hidden">
+    <div class="modal-card">
+      <h2>Nuova playlist</h2>
+      <label class="label">Nome della playlist</label>
+      <input id="nuovaNomeInput" type="text" placeholder="Es. Italiane 2020-2026">
+      <label class="label mt12">Tema o descrizione (facoltativo)</label>
+      <input id="nuovaTemaInput" type="text" placeholder="Es. 100 migliori canzoni italiane dal 2020 al 2026">
+      <label class="label mt12">Cosa vuoi raccogliere?</label>
+      <select id="nuovaModalitaSelect">
+        <option value="video">🎬 Videoclip ufficiali (per YouTube / ErsatzTV)</option>
+        <option value="audio">🎵 Solo Musica alta qualità (studio / Navidrome)</option>
+      </select>
+      <div class="row-end mt16">
+        <button id="btnAnnullaNuova" class="btn btn-ghost">Annulla</button>
+        <button id="btnConfermaNuova" class="btn btn-primary">Crea</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal unisci playlist -->
+  <div id="modalUnisci" class="modal hidden">
+    <div class="modal-card">
+      <h2>Unisci due playlist senza doppioni</h2>
+      <label class="label">Prima playlist</label>
+      <select id="unisciSelectA"></select>
+      <label class="label mt12">Seconda playlist</label>
+      <select id="unisciSelectB"></select>
+      <label class="label mt12">Nome della nuova playlist unita</label>
+      <input id="unisciNomeInput" type="text" placeholder="Es. Tutto Italiano 1995-2026">
+      <div class="row-end mt16">
+        <button id="btnAnnullaUnisci" class="btn btn-ghost">Annulla</button>
+        <button id="btnConfermaUnisci" class="btn btn-primary">Crea playlist unita</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Impostazioni -->
+  <div id="modalImpostazioni" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>⚙ Impostazioni</h2>
+        <button id="btnChiudiImpostazioni" class="btn btn-ghost small">✕ Chiudi</button>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="label">Aspetto finestra (Material Gradient)</label>
+          <select id="prefTemaSelect">
+            <option value="dark">Scuro Studio (consigliato)</option>
+            <option value="light">Chiaro Material</option>
+          </select>
+
+          <label class="label mt12">Numero brani predefinito</label>
+          <input id="prefNumeroInput" type="number" min="5" max="300" value="50" class="num-input">
+
+          <label class="label mt12">Visibilità predefinita nuove playlist YouTube</label>
+          <select id="prefPrivacySelect">
+            <option value="UNLISTED">Non in elenco</option>
+            <option value="PRIVATE">Privata</option>
+            <option value="PUBLIC">Pubblica</option>
+          </select>
+
+          <div class="row mt16">
+            <button id="btnSalvaPreferenze" class="btn btn-primary">💾 Salva preferenze</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="label">Stato strumenti sul tuo PC</label>
+          <div id="settingsStatusBox" class="callout small"></div>
+
+          <label class="label mt12">Sicurezza &amp; Dati locali</label>
+          <p class="hint small">Tutte le playlist, le chiavi Gemini, i cookie YouTube Music e i fotogrammi restano solo nella cartella dati sul tuo PC:</p>
+          <div class="hint small"><code id="settingsDataDir">…</code></div>
+          <div class="row wrap mt12">
+            <button id="btnCreaCollegamentoDesktop" class="btn btn-primary small">🖥️ Crea collegamento sul Desktop</button>
+            <button id="btnApriCartellaDati" class="btn btn-secondary small">📁 Apri cartella dati</button>
+            <button id="btnSettingsBackup" class="btn btn-ghost small">📦 Backup JSON</button>
+            <button id="btnSettingsRipristina" class="btn btn-ghost small">♻ Ripristina JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Guida -->
+  <div id="modalGuida" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>❓ Guida rapida a PlaylistStudio</h2>
+        <button id="btnChiudiGuida" class="btn btn-ghost small">✕ Chiudi</button>
+      </div>
+
+      <div class="guide-step">
+        <strong>Passo 1 — Crea la lista (scheda 1. Lista)</strong><br>
+        Hai 4 modi: <br>
+        • <b>1A Gratis:</b> scegli tema e chips rapidi, copia il prompt e incollalo a Claude/ChatGPT/Antigravity.<br>
+        • <b>1B Gemini:</b> se hai una chiave gratuita di Google AI Studio, genera la lista con un clic.<br>
+        • <b>1C Da artisti:</b> scrivi i tuoi artisti separati da virgola e raccoglie subito i videoclip.<br>
+        • <b>Link o File:</b> incolla un link pubblico Spotify / Deezer / YouTube oppure carica file <code>.txt</code>, <code>.csv</code>, <code>.m3u</code>, <code>.m3u8</code>, <code>.pls</code>.
+      </div>
+
+      <div class="guide-step">
+        <strong>Passo 2 — Cerca i videoclip veri (scheda 2)</strong><br>
+        Premi <b>Avvia ricerca</b>: cerca una canzone alla volta, scarta canali <code>- Topic</code>, lyrics, karaoke e Shorts, scarica i 3 fotogrammi e salva dopo ogni brano (puoi fermare e riprendere quando vuoi).
+      </div>
+
+      <div class="guide-step">
+        <strong>Passo 3 — Revisione visiva 1-clic (scheda 3)</strong><br>
+        I brani con copertina ferma o dubbi compaiono subito in cima. Guardi i 3 fotogrammi affiancati: se è buono premi <b>Approva</b>, altrimenti scegli tra <b>Altri candidati</b> o incolli un <b>Link manuale</b>.
+      </div>
+
+      <div class="guide-step">
+        <strong>Passo 4 — YouTube, Verifica &amp; Dottore (scheda 4)</strong><br>
+        • <b>4A Verifica:</b> incolla il link della playlist su YouTube e controlla in 2 secondi eventuali mancanti o doppioni.<br>
+        • <b>4B Automatico:</b> collegando una volta sola <i>Copia come cURL</i> da Brave su <code>music.youtube.com</code>, crea e riempie la playlist da solo.<br>
+        • <b>4C Diretto in Brave:</b> apre gruppi da 50 direttamente su YouTube Music (ricordati di spegnere <i>Riproduzione automatica</i> prima di <i>Salva</i>).<br>
+        • <b>4D Dottore:</b> scansiona vecchie playlist YouTube per scovare copertine ferme, video eliminati e doppioni e creare un progetto di riparazione.
+      </div>
+
+      <div class="guide-step">
+        <strong>Passo 5 — Prepara i file per ErsatzTV (scheda 5)</strong><br>
+        Scarica i video con <i>Scarica da YouTube</i>, scegli la cartella: verifica audio/video con <code>ffprobe</code>, ti mostra l'anteprima sicura <code>Vecchio → Artista - Titolo.mp4</code>, crea i file <code>.nfo</code> per i titoli stile MTV e ha il tasto <b>Annulla ultima rinomina</b>.
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

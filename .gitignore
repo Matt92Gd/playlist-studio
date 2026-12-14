@@ -1,0 +1,16 @@
+/*
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/PlaylistStudio.bat
+!/requirements.txt
+!/docs/
+!/docs/*.png
+!/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
+!/*.py
+!/ui/
+__pycache__/
+*.pyc
+.env*

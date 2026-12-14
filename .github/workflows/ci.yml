@@ -1,0 +1,28 @@
+name: Controlli PlaylistStudio
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verifica:
+    runs-on: windows-latest
+    steps:
+      - name: Scarica sorgenti
+        uses: actions/checkout@v4
+
+      - name: Prepara Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Installa dipendenze
+        run: python -m pip install -r requirements.txt
+
+      - name: Controllo sintassi Python
+        run: python -c "import ast, glob; files=sorted(glob.glob('*.py')); [ast.parse(open(f, encoding='utf-8').read(), f) for f in files]; print('AST OK', len(files))"
+
+      - name: Prove automatiche offline
+        run: python -m unittest discover -s . -p "test_*.py" -v
