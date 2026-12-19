@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Matt92Gd/playlist-studio/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.2.3-6366f1?style=flat-square" alt="Release v1.2.3">
+    <img src="https://img.shields.io/badge/Release-v1.2.4-6366f1?style=flat-square" alt="Release v1.2.4">
   </a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0ea5e9?style=flat-square" alt="Windows 10/11">
   <img src="https://img.shields.io/badge/Python-3.13%2B-3776ab?style=flat-square" alt="Python 3.13+">

@@ -78,7 +78,7 @@ from youtube_sync import (
     ytmusicapi_disponibile,
 )
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 APP_NAME = "PlaylistStudio"
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 UI_DIR = RESOURCE_DIR / "ui"
